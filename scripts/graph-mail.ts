@@ -5,6 +5,7 @@
 //   tsx scripts/graph-mail.ts verify
 //   tsx scripts/graph-mail.ts list [--unread] [--top N] [--folder inbox|sentitems] [--since 2h|30m|3d|ISO]
 //   tsx scripts/graph-mail.ts read --id <id from list> [--html]
+//   tsx scripts/graph-mail.ts headers --id <messageId> [--json]
 //   tsx scripts/graph-mail.ts send --to a@b.hu[,c@d.hu] --subject "..." --body "..." [--cc ...] [--html] [--attach FILE]
 //                                  [--signature] [--reply-to <id>]
 //
@@ -41,7 +42,7 @@
 // read.
 
 // Only the calls every subcommand shares are imported statically. read
-// (getMessage) and --signature (graph-client, mail-html) load their modules
+// (getMessage), headers (getMessageHeaders, classifyAutomated) and --signature (graph-client, mail-html) load their modules
 // on use, so a plain send needs nothing beyond ensureToken + sendMail -- which
 // is also what the shipped sender-check test's stub transport provides.
 import { ensureToken, listMessages, sendMail, verifyAccess, type InlineImage } from '../src/graph-mail.js'
@@ -261,6 +262,8 @@ async function main(): Promise<void> {
         const when = m.receivedDateTime ?? ''
         const unread = m.isRead === false ? '● ' : '  '
         const clip = m.hasAttachments ? ' [melleklet]' : ''
+        // The id is printed because it is the only handle `read` and `headers`
+        // accept, and Graph does not expose any shorter one.
         console.log(
           `${unread}${when}  ${from}${clip}\n    ${m.subject ?? '(no subject)'}\n    ${m.bodyPreview ?? ''}\n    id: ${m.id}\n`,
         )
@@ -289,6 +292,29 @@ async function main(): Promise<void> {
         ...(m.hasAttachments ? ['Attachments: yes'] : []),
       ]
       console.log(`${header.join('\n')}\n\n${m.body?.content ?? ''}`)
+      break
+    }
+    case 'headers': {
+      const id = flag('id')
+      if (!id) {
+        console.error('headers requires --id <messageId> (take it from the `list` output)')
+        process.exit(2)
+      }
+      const { getMessageHeaders, classifyAutomated } = await import('../src/graph-mail.js')
+      const headers = await getMessageHeaders(id)
+      const verdict = classifyAutomated(headers)
+      if (has('json')) {
+        console.log(JSON.stringify({ headers, verdict }, null, 2))
+        break
+      }
+      if (headers.length === 0) {
+        console.log('(no internet headers -- draft, or an item not received over SMTP)')
+      }
+      for (const h of headers) console.log(`${h.name}: ${h.value}`)
+      console.log(
+        `\nautomated: ${verdict.automated ? 'yes' : 'no'}` +
+          (verdict.reasons.length > 0 ? `\n  ${verdict.reasons.join('\n  ')}` : ''),
+      )
       break
     }
     case 'send': {
@@ -364,7 +390,7 @@ async function main(): Promise<void> {
       break
     }
     default:
-      console.error('usage: graph-mail.ts <verify|list|read|send> [options] (see file header)')
+      console.error('usage: graph-mail.ts <verify|list|read|headers|send> [options] (see file header)')
       process.exit(2)
   }
 }
