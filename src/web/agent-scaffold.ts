@@ -382,6 +382,12 @@ export function hookCommand(scriptPath: string, args: readonly string[] = [], ho
   // some other breakage), and the way out -- restarting the dashboard reruns
   // the ensure* migrations, which rewrite the path. A blocking gate with no
   // stated way out is worse than a loud error.
+  //
+  // PDB fork (39f62eed, 2026-09-03): a .py script never runs under node. Under node it raises
+  // ERR_UNKNOWN_FILE_EXTENSION, and the gate looked wired while enforcing nothing (measured: node exit 1 vs
+  // python3 exit 2 on the same payload). Upstream's pythonHookCommand is the hardened python builder (runtime
+  // interpreter probe, -I -S, the same fail-closed tail), so a .py path is handed to it.
+  if (scriptPath.endsWith('.py')) return pythonHookCommand(scriptPath, args, hookTimeoutSec, opts)
   const miss = `governance-kapu: a hook interpretere nem talalhato (${HOOK_NODE_BIN}). A kapu ezert BLOKKOL. Javitas: inditsd ujra a dashboardot, az ujrairja a hook-utakat.`
   const invocation = gateInvocation(`"${HOOK_NODE_BIN}"`, scriptPath, args)
   return `test -x "${HOOK_NODE_BIN}" || { echo "${miss}" >&2; exit 2; }; ${failClosedGateRun(invocation, basename(scriptPath), hookTimeoutSec, gateLauncherRootFor(scriptPath), opts)}`

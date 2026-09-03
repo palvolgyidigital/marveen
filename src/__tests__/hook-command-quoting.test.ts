@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import {
   HOOK_NODE_BIN,
   hookCommand,
+  pythonHookCommand,
   hookCommandWired,
   injectEmailSendGate,
   injectSelfPaceGate,
@@ -55,6 +56,27 @@ describe('hookCommand builder', () => {
     expect(cmd).toContain(HOOK_NODE_BIN)
     expect(cmd).toContain('BLOKKOL')
     expect(cmd).toContain('inditsd ujra a dashboardot')
+  })
+
+  // 2026-09-03 regression: hookCommand() used to be extension-blind and always
+  // picked HOOK_NODE_BIN. For a .py script that means node runs it, raises
+  // ERR_UNKNOWN_FILE_EXTENSION and exits 1 -- a NON-blocking status, so a gate
+  // like cimzett-gate.py looked fully wired (right script, right matcher) and
+  // enforced nothing. A .py hook must get python3, quoted absolute, with the
+  // same fail-closed test -x preview as the node path.
+  it('picks python3, not node, for a .py script', () => {
+    // Since the upstream rebase (2026-12-07) the .py branch delegates to upstream's pythonHookCommand: python3
+    // probed at runtime, run with -I -S, under the same fail-closed tail.
+    const cmd = hookCommand('/some/dir/gate.py')
+    expect(cmd).toBe(pythonHookCommand('/some/dir/gate.py'))
+    expect(cmd).toContain('python3 -I -S')
+    expect(cmd).not.toContain(`"${HOOK_NODE_BIN}"`)
+    expect(cmd).toContain('exit 2')
+  })
+
+  it('still picks node for a .mjs script (no cross-talk between the two branches)', () => {
+    const cmd = hookCommand('/some/dir/gate.mjs')
+    expect(cmd).toContain(`"${HOOK_NODE_BIN}" "/some/dir/gate.mjs"`)
   })
 })
 
