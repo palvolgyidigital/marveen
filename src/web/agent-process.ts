@@ -93,7 +93,7 @@ import { measureClaudeCliVersion } from './claude-cli-version.js'
 import { decideStateObserver, stateObserverLaunchEnv } from './state-observer.js'
 import { launchableInstallDefault } from './default-model-guard.js'
 import { getClaudePidForSession, probeChannelPluginLiveness } from '../channel-coordinator/liveness.js'
-import { CHANNEL_PROVIDER, MAIN_AGENT_ID, STORE_DIR, PROJECT_ROOT, SUBAGENT_INBOX_TEE, FLEET_PYTHON_VENV } from '../config.js'
+import { CHANNEL_PROVIDER, MAIN_AGENT_ID, STORE_DIR, PROJECT_ROOT, SUBAGENT_INBOX_TEE, FLEET_PYTHON_VENV, tmuxPaneSizeArgs } from '../config.js'
 import { fleetVenvBin } from '../fleet-venv.js'
 
 // FLEETVENV923: the `<venv>/bin:` prefix for a launch PATH, or '' when the venv
@@ -2636,7 +2636,7 @@ function startRemoteAgentProcess(
   const cmd = buildRemoteLaunchCommand({ workdir, model, continue: hasPriorSession })
 
   try {
-    runTmux(host, ['new-session', '-d', '-s', session, cmd], { timeout: 10000 })
+    runTmux(host, ['new-session', '-d', '-s', session, ...tmuxPaneSizeArgs(), cmd], { timeout: 10000 })
     logger.info({ name, session, host, workdir }, 'Remote agent tmux session started')
     // Fire-and-forget: scheduleIdentitySetup only schedules delayed timers and
     // resolves immediately; startRemoteAgentProcess stays synchronous (out of scope).
@@ -3008,7 +3008,7 @@ export async function startAgentProcess(name: string, opts: StartOpts = {}): Pro
       }
       const session = agentSessionName(name)
       try {
-        runTmux(agentTmuxTarget(name), ['new-session', '-d', '-s', session, command], { timeout: 10000 })
+        runTmux(agentTmuxTarget(name), ['new-session', '-d', '-s', session, ...tmuxPaneSizeArgs(), command], { timeout: 10000 })
       } catch (err) {
         if (engineConfig.codexSandbox === 'relay') {
           try {
@@ -4009,7 +4009,7 @@ export async function startAgentProcess(name: string, opts: StartOpts = {}): Pro
     // reported ok, no session existed under the agent's user, and the first
     // capture-pane failed against the router's empty tmux server.
     const startTarget = agentTmuxTarget(name)
-    runTmux(startTarget, ['new-session', '-d', '-s', session, buildLaunchCmd(dir)], { timeout: 10000 })
+    runTmux(startTarget, ['new-session', '-d', '-s', session, ...tmuxPaneSizeArgs(), buildLaunchCmd(dir)], { timeout: 10000 })
     // CODEMODEFLAG1119 (Q1): recorded only once the session started (runTmux throws otherwise), so a failed start
     // never records a mode no session runs in; a failed write only costs one more fresh start.
     if (codeModeSwitched) {
@@ -4091,7 +4091,7 @@ export async function startAgentProcess(name: string, opts: StartOpts = {}): Pro
             // (its imports would not load from /tmp, M24); any other agent gets the link as before. 'refused': the
             // package files are missing or the shell is broken; no context-less start, the owner gets a notice.
             if (prepareFallbackClaudeMd(name, dir, fallbackCwd) === 'refused') return
-            runTmux(null, ['new-session', '-d', '-s', session, buildLaunchCmd(fallbackCwd)], { timeout: 10000 })
+            runTmux(null, ['new-session', '-d', '-s', session, ...tmuxPaneSizeArgs(), buildLaunchCmd(fallbackCwd)], { timeout: 10000 })
             logger.warn({ name, session, fallbackCwd }, 'Agent --channels EPERM in trusted dir; relaunched from /tmp fallback')
           } catch (err) {
             logger.error({ err, name, session }, 'EPERM /tmp fallback relaunch failed')

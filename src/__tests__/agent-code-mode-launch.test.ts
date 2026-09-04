@@ -164,7 +164,7 @@ describe('the launch command (startAgentProcess)', () => {
   })
 
   it('the launched mode is recorded right after the session started, only when it switched', () => {
-    const start = FN.indexOf("runTmux(startTarget, ['new-session', '-d', '-s', session, buildLaunchCmd(dir)]")
+    const start = FN.indexOf("runTmux(startTarget, ['new-session', '-d', '-s', session, ...tmuxPaneSizeArgs(), buildLaunchCmd(dir)]")
     const rec = FN.indexOf('writeAgentCodeModeLaunched(name, codeModeOn)')
     expect(rec).toBeGreaterThan(start)
     expect(FN.slice(start, rec)).toContain('if (codeModeSwitched) {')
@@ -172,8 +172,8 @@ describe('the launch command (startAgentProcess)', () => {
   })
 
   it('both launches (normal and the EPERM /tmp fallback) go through buildLaunchCmd', () => {
-    expect(FN).toContain("runTmux(startTarget, ['new-session', '-d', '-s', session, buildLaunchCmd(dir)]")
-    expect(FN).toContain("['new-session', '-d', '-s', session, buildLaunchCmd(fallbackCwd)]")
+    expect(FN).toContain("runTmux(startTarget, ['new-session', '-d', '-s', session, ...tmuxPaneSizeArgs(), buildLaunchCmd(dir)]")
+    expect(FN).toContain("['new-session', '-d', '-s', session, ...tmuxPaneSizeArgs(), buildLaunchCmd(fallbackCwd)]")
   })
 
   // The real shell, with the variable inherited from the parent the way the tmux server would hand it on: the unset
@@ -238,7 +238,7 @@ describe('the watchdog marker (CODEMODEFOLLOW1119)', () => {
   })
 
   it('every successful start syncs it to the resolved mode, after the session started, not only on a switch', () => {
-    const start = FN.indexOf("runTmux(startTarget, ['new-session', '-d', '-s', session, buildLaunchCmd(dir)]")
+    const start = FN.indexOf("runTmux(startTarget, ['new-session', '-d', '-s', session, ...tmuxPaneSizeArgs(), buildLaunchCmd(dir)]")
     const sync = FN.indexOf('syncCodeModeMarker(name, codeModeOn)')
     expect(sync).toBeGreaterThan(start)
     const between = FN.slice(start, sync)

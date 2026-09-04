@@ -108,7 +108,7 @@ describe('Codex agent start behaviour', () => {
     expect(await startAgentProcess(name)).toEqual({ ok: true })
     expect(launcherCalls()).toEqual([{ file: 'bash', args: [join(sandbox, 'scripts/codex-agent.sh'), codexConfigDir, dir], env: expect.objectContaining({ MARVEEN_CODEX_SANDBOX: 'full-access' }) }])
     expect(sessionCalls()).toHaveLength(1)
-    expect(sessionCalls()[0].args).toEqual(['new-session', '-d', '-s', `agent-${name}`, harness.command])
+    expect(sessionCalls()[0].args).toEqual(['new-session', '-d', '-s', `agent-${name}`, '-x', '80', '-y', '60', harness.command])
     for (const call of harness.calls) {
       // The sandbox lives under the OS temp dir, whose path may itself contain "claude".
       expect([call.file, ...call.args].join('\n').replaceAll(sandbox, '<sandbox>')).not.toMatch(/claude|CLAUDE_CODE_OAUTH_TOKEN/i)
