@@ -7,11 +7,16 @@
 //   tsx scripts/graph-mail.ts read --id <id from list> [--html]
 //   tsx scripts/graph-mail.ts headers --id <messageId> [--json]
 //   tsx scripts/graph-mail.ts send --to a@b.hu[,c@d.hu] --subject "..." --body "..." [--cc ...] [--html] [--attach FILE]
-//                                  [--signature] [--reply-to <id>]
+//                                  [--signature hu|en] [--reply-to <id>]
 //
-// --signature: --body is plain text; it is sent as the house HTML letter with
-// the graphic signature (store/email-signature: signature.html,
-// bekezdes-sablon.html, and optionally images.json listing the inline images).
+// --signature hu|en (PDB fork, Marci 2026-12-07: our bilingual version, not
+// upstream's single house signature): --body is plain text; it appends the
+// OFFICIAL PDB signature (store/email-signatures/hu-tight.html or
+// en-tight.html) and attaches its logo (hu-logo.png / en-logo.png) INLINE, so
+// the letter carries the image instead of hot-linking it. It implies --html
+// and may not be combined with it. Use it for every letter Pedro signs
+// himself; a company-voice marketing letter has its own signature (see the
+// pdb-html-email-send skill).
 // --reply-to: answer that message of this mailbox in its own conversation
 // (Graph /reply). The original is read first (src/mail-reply.ts): every --to
 // and --cc must be one of its participants, its Reply-To (else From) must be
@@ -29,8 +34,7 @@
 // email-send-gate hook still applies to any programmatic use elsewhere.
 //
 // `send` runs scripts/hooks/sender_check.py on the exact letter it delivers
-// (recipients, subject + body, render mode, the attachment's sha256 and, with
-// --signature, the sha256 of every signature file it puts in the letter) twice:
+// (recipients, subject + body, render mode, the attachment's sha256) twice:
 // `--precheck` first (decides, consumes nothing; with --reply-to it runs after
 // the original is read for the reply bounds), then, once ensureToken() has
 // minted the Graph token, the full check right before sendMail
@@ -42,89 +46,49 @@
 // read.
 
 // Only the calls every subcommand shares are imported statically. read
-// (getMessage), headers (getMessageHeaders, classifyAutomated) and --signature (graph-client, mail-html) load their modules
+// (getMessage) and headers (getMessageHeaders, classifyAutomated) load their modules
 // on use, so a plain send needs nothing beyond ensureToken + sendMail -- which
 // is also what the shipped sender-check test's stub transport provides.
 import { ensureToken, listMessages, sendMail, verifyAccess, type InlineImage } from '../src/graph-mail.js'
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { basename, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
-const SIGNATURE_DIR = resolve(REPO_ROOT, 'store/email-signature')
-// The address the signature file was written for (MAIL_SIGNATURE_OLD_ADDRESS); replaced by the M365 mailbox. Empty: no swap.
-const SIGNATURE_OLD_ADDRESS = process.env.MAIL_SIGNATURE_OLD_ADDRESS ?? ''
+const SIGNATURE_DIR = resolve(REPO_ROOT, 'store', 'email-signatures')
+// The checked-in signature HTML carries a FIXED cid; every message needs its own,
+// so the placeholder is swapped for a fresh contentId at send time. Hard-coding the
+// old value here is deliberate: if the signature file is ever re-exported with a
+// different cid, the build below throws instead of silently sending a broken image.
+const SIGNATURE_CID_PLACEHOLDER = 'cid:8ed1c134-9039-4487-97b0-d6ee4fac2557'
 
-/**
- * --signature: the plain-text --body becomes the house HTML letter with the
- * graphic signature and the inline images its images.json lists. The text itself still comes
- * from the command line, so the outgoing gates read the same words that go out.
- *
- * The signature files are read ONCE, before the sender check, and the letter is
- * built from those same bytes: their sha256 goes into the checked envelope, so
- * an approval binds the signature that was approved, and a file changed between
- * the approval and the send (or between the check and the read) refuses.
- */
-type SignatureParts = {
-  template: string
-  signatureHtml: string
-  images: Array<{ cid: string; file: string; contentType: string; bytes: Buffer }>
-  /** What the sender check binds: each file's sha256, and the address swap. */
-  digest: { files: Array<{ name: string; sha256: string }>; old_address: string }
-}
-
-async function loadSignature(): Promise<SignatureParts> {
-  const { parseSignatureImages } = await import('../src/mail-html.js')
-  const read = (name: string) => readFileSync(resolve(SIGNATURE_DIR, name))
-  const template = read('bekezdes-sablon.html')
-  const signatureHtml = read('signature.html')
-  // The install's image list (cid -> file), optional; its bytes are bound too.
-  let manifest: Buffer | null = null
-  try {
-    manifest = read('images.json')
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
+/** Build the HTML body + inline logo for an official-signature letter (--signature hu|en). */
+function withSignature(lang: string, body: string): { content: string; inlineImages: InlineImage[] } {
+  if (lang !== 'hu' && lang !== 'en') {
+    console.error(`unknown --signature "${lang}" (use hu or en)`)
+    process.exit(2)
   }
-  const images = parseSignatureImages(manifest ? manifest.toString('utf-8') : null).map((img) => ({
-    ...img,
-    bytes: read(img.file),
-  }))
-  const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex')
+  const html = readFileSync(resolve(SIGNATURE_DIR, `${lang}-tight.html`), 'utf8')
+  if (!html.includes(SIGNATURE_CID_PLACEHOLDER)) {
+    console.error(`signature ${lang}-tight.html no longer contains the expected cid placeholder -- refusing to send a broken logo`)
+    process.exit(2)
+  }
+  const cid = randomUUID()
+  const logo = readFileSync(resolve(SIGNATURE_DIR, `${lang}-logo.png`))
+  // The body arrives as plain text on the command line (that is what the approval
+  // gate can read and hash); turn its line breaks into HTML ones, nothing more.
+  const escaped = body
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/\n/g, '<br>')
   return {
-    template: template.toString('utf-8'),
-    signatureHtml: signatureHtml.toString('utf-8'),
-    images,
-    digest: {
-      files: [
-        { name: 'bekezdes-sablon.html', sha256: sha(template) },
-        { name: 'signature.html', sha256: sha(signatureHtml) },
-        ...(manifest ? [{ name: 'images.json', sha256: sha(manifest) }] : []),
-        ...images.map((img) => ({ name: img.file, sha256: sha(img.bytes) })),
-      ],
-      old_address: SIGNATURE_OLD_ADDRESS,
-    },
+    content: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;line-height:1.45">${escaped}</div><br>${html.replace(SIGNATURE_CID_PLACEHOLDER, `cid:${cid}`)}`,
+    // Sent through sendMail's inlineImages: the same Graph fileAttachment with
+    // isInline + contentId, kept apart from the --attach list so neither can
+    // shadow the other (ATTACHDUPE925).
+    inlineImages: [{ cid, name: `${lang}-logo.png`, contentType: 'image/png', contentBytes: logo.toString('base64') }],
   }
-}
-
-async function signedLetter(text: string, parts: SignatureParts): Promise<{ html: string; inlineImages: InlineImage[] }> {
-  const { loadCredentials } = await import('../src/graph-client.js')
-  const { renderLetterHtml } = await import('../src/mail-html.js')
-  const html = renderLetterHtml(
-    text,
-    parts.template,
-    parts.signatureHtml,
-    SIGNATURE_OLD_ADDRESS,
-    loadCredentials('graph-mail').mailbox,
-  )
-  const inlineImages = parts.images.map((img) => ({
-    cid: img.cid,
-    name: img.file,
-    contentType: img.contentType,
-    contentBytes: img.bytes.toString('base64'),
-  }))
-  return { html, inlineImages }
 }
 
 /** --since 2h / 30m / 3d, or an ISO timestamp. */
@@ -332,7 +296,9 @@ async function main(): Promise<void> {
         console.error('--signature builds the HTML from a plain-text --body; do not combine it with --html')
         process.exit(2)
       }
-      const signature = has('signature') ? await loadSignature() : undefined
+      // Read (and validated) before the check, so a missing file or a wrong
+      // language refuses before any approval is touched.
+      const signed = has('signature') ? withSignature(flag('signature') ?? '', body) : undefined
       const toList = to.split(',').map((a) => a.trim()).filter(Boolean)
       const ccRaw = flag('cc')
       const ccList = ccRaw?.split(',').map((a) => a.trim()).filter(Boolean) ?? []
@@ -357,9 +323,10 @@ async function main(): Promise<void> {
         to: toList,
         cc: ccList,
         text: `${subject}\n${body}`,
-        render: has('signature') ? '--signature' : has('html') ? '--html' : '',
+        // PDB fork: a --signature hu|en letter keeps the render mode it has always
+        // had in the envelope (the plain text is what the gates read and bind).
+        render: has('html') ? '--html' : '',
         ...(replyToId ? { reply_to: ['graph', replyToId] } : {}),
-        ...(signature ? { signature: signature.digest } : {}),
         attachments: (attachments ?? []).map((a) => {
           const bytes = Buffer.from(a.contentBytes, 'base64')
           return { name: a.name, sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length }
@@ -370,16 +337,15 @@ async function main(): Promise<void> {
         explicit_cc: ccRaw ? [ccRaw] : [],
       }
       senderCheckOrExit(letter, true)
-      // A working token (and the signed HTML) before the approval is used;
+      // A working token before the approval is used;
       // sendMail reuses the token (APPROVALPRECHECK1122).
       await ensureToken()
-      const signed = signature ? await signedLetter(body, signature) : undefined
       senderCheckOrExit(letter)
       await sendMail({
         attachments,
         to: toList,
         subject,
-        body: signed ? signed.html : body,
+        body: signed ? signed.content : body,
         cc: ccList.length ? ccList : undefined,
         contentType: signed || has('html') ? 'HTML' : 'Text',
         inlineImages: signed?.inlineImages,

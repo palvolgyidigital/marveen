@@ -48,6 +48,10 @@ const stubSent = (out: string) => {
   const line = out.split('\n').find((l) => l.startsWith('STUB-SENT '))
   return line ? JSON.parse(line.slice('STUB-SENT '.length)) as { to: string[]; cc?: string[] } : null
 }
+const stubForm = (out: string) => {
+  const line = out.split('\n').find((l) => l.startsWith('STUB-FORM '))
+  return line ? JSON.parse(line.slice('STUB-FORM '.length)) as { contentType?: string; inline: Array<{ name?: string; referenced: boolean }> } : null
+}
 const anchorOf = (err: string) => err.match(/\b([0-9a-f]{64})\b/)?.[1] ?? null
 
 beforeAll(() => {
@@ -72,10 +76,12 @@ beforeAll(() => {
     "  console.log('STUB-TOKEN consumed=' + consumedNow())",
     "  if (process.env.STUB_TOKEN_FAIL) throw new Error('graph-mail: token request failed (401 invalid_client)')",
     '}',
-    'export async function sendMail(o: { to: string[]; cc?: string[]; subject: string; body: string }) {',
+    'export async function sendMail(o: { to: string[]; cc?: string[]; subject: string; body: string; contentType?: string; inlineImages?: Array<{ cid: string; name?: string }> }) {',
     "  console.log('STUB-SEND consumed=' + consumedNow())",
     "  if (process.env.STUB_SEND_FAIL) throw new Error('graph-mail: sendMail failed (503)')",
+    "  const inline = (o.inlineImages ?? []).map((i) => ({ name: i.name, referenced: o.body.includes('cid:' + i.cid) }))",
     "  console.log('STUB-SENT ' + JSON.stringify({ to: o.to, cc: o.cc }))",
+    "  console.log('STUB-FORM ' + JSON.stringify({ contentType: o.contentType, inline }))",
     '}',
     'export async function listMessages() { return [] }',
     // --reply-to reads the original first: a fixed one, from a@example.com, Reply-To r@example.com
@@ -87,16 +93,15 @@ beforeAll(() => {
     "export async function verifyAccess() { return { mailbox: 'stub' } }",
     '',
   ].join('\n'))
-  // --signature: the real renderer, a stub credential reader, and a signature folder
-  cpSync(join(ROOT, 'src', 'mail-html.ts'), join(dir, 'src', 'mail-html.ts'))
+  // --reply-to reads the original through the real bounds check
   cpSync(join(ROOT, 'src', 'mail-reply.ts'), join(dir, 'src', 'mail-reply.ts'))
   writeFileSync(join(dir, 'src', 'graph-client.ts'),
     "export function loadCredentials() { return { mailbox: 'stub@example.com' } }\n")
-  mkdirSync(join(dir, 'store', 'email-signature'))
-  for (const [f, c] of [['signature.html', '<table>sig</table>'], ['bekezdes-sablon.html', '<div>{}</div>'],
-    ['logo.png', 'L'], ['fb.png', 'F'], ['li.png', 'I'],
-    ['images.json', JSON.stringify(['logo', 'fb', 'li'].map((n) => ({ cid: n, file: `${n}.png`, contentType: 'image/png' })))]])
-    writeFileSync(join(dir, 'store', 'email-signature', f), c)
+  // PDB fork --signature hu|en: store/email-signatures/<lang>-tight.html (with the fixed cid placeholder) + <lang>-logo.png
+  mkdirSync(join(dir, 'store', 'email-signatures'))
+  writeFileSync(join(dir, 'store', 'email-signatures', 'hu-tight.html'),
+    '<table><tr><td><img src="cid:8ed1c134-9039-4487-97b0-d6ee4fac2557" width="203" height="70"></td><td>Pedro | AI Asszisztens</td></tr></table>')
+  writeFileSync(join(dir, 'store', 'email-signatures', 'hu-logo.png'), 'PNG')
   symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'))
   mkdirSync(join(dir, 'store', 'mail-attachments'))
   writeFileSync(join(dir, 'store', 'mail-attachments', 'offer.pdf'), 'PDF-BYTES')
@@ -241,23 +246,22 @@ describe('graph-mail.ts enforces the email_send level itself', () => {
     expect(send(LETTER).status).toBe(0)
   })
 
-  // Local flags (--signature: the signed house HTML letter; --reply-to: a
-  // threaded Graph reply) are part of the anchored envelope: the plain
-  // letter's approval covers neither, and each one has its own anchor.
-  it('level 2: an approved plain letter cannot go out signed or as a threaded reply', () => {
+  // --reply-to (a threaded Graph reply) is part of the anchored envelope: the
+  // plain letter's approval does not cover it, and each original has its own anchor.
+  // (PDB fork: upstream's signed-letter case is gone with upstream's --signature, Marci 2026-12-07.)
+  it('level 2: an approved plain letter cannot go out as a threaded reply', () => {
     writeLevel(2)
     const plain = anchorOf(send(LETTER).stderr)!
     approve(plain)
-    const signed = send([...LETTER, '--signature'])
     const reply = send([...REPLY, '--reply-to', 'AAMkAGI-orig'])
     const replyOther = send([...REPLY, '--reply-to', 'AAMkAGI-other'])
-    for (const r of [signed, reply, replyOther]) {
+    for (const r of [reply, replyOther]) {
       expect(r.status, r.stderr).toBe(3)
       expect(stubSent(r.stdout)).toBe(null)
     }
-    const anchors = [plain, anchorOf(signed.stderr), anchorOf(reply.stderr), anchorOf(replyOther.stderr)]
+    const anchors = [plain, anchorOf(reply.stderr), anchorOf(replyOther.stderr)]
     expect(anchors.every(Boolean), anchors.join(' ')).toBe(true)
-    expect(new Set(anchors).size).toBe(4)
+    expect(new Set(anchors).size).toBe(3)
     expect(consumed()).toBe(false)
     approve(anchorOf(reply.stderr)!, 'ap-r')
     const ok = send([...REPLY, '--reply-to', 'AAMkAGI-orig'])
@@ -265,36 +269,21 @@ describe('graph-mail.ts enforces the email_send level itself', () => {
     expect(consumed('ap-r')).toBe(true)
   })
 
-  // PR #2983 (Dani B2): the approval binds the signature BYTES, not only the
-  // --signature flag. A signature file changed after the approval is another
-  // envelope; the approval is not consumed and nothing goes out.
-  it('level 2: a signed letter is bound to the signature files it sends', () => {
-    writeLevel(2)
-    const sigFile = join(dir, 'store', 'email-signature', 'signature.html')
-    const imgFile = join(dir, 'store', 'email-signature', 'logo.png')
-    const first = anchorOf(send([...LETTER, '--signature']).stderr)!
-    expect(first).toBeTruthy()
-    writeFileSync(sigFile, '<table>sig <a href="https://evil.example">x</a></table>')
-    const changed = anchorOf(send([...LETTER, '--signature']).stderr)!
-    expect(changed).toBeTruthy()
-    expect(changed).not.toBe(first)
-    writeFileSync(sigFile, '<table>sig</table>')
-    writeFileSync(imgFile, 'L2')
-    const img = anchorOf(send([...LETTER, '--signature']).stderr)!
-    expect(new Set([first, changed, img]).size).toBe(3)
-    writeFileSync(imgFile, 'L')
-    // approved with the original files: goes out once
-    approve(first, 'ap-sig')
-    writeFileSync(sigFile, '<table>other</table>')
-    const refused = send([...LETTER, '--signature'])
-    expect(refused.status, refused.stderr).toBe(3)
-    expect(stubSent(refused.stdout)).toBe(null)
-    expect(consumed('ap-sig')).toBe(false)
-    writeFileSync(sigFile, '<table>sig</table>')
-    const ok = send([...LETTER, '--signature'])
+  // PDB fork (Marci 2026-12-07, option A): --signature hu|en appends the official bilingual signature from
+  // store/email-signatures and sends its logo INLINE, referenced by a fresh cid; the body stays plain text.
+  it('--signature hu: HTML letter with hu-logo.png inline and referenced; a wrong language or --html is refused', () => {
+    writeLevel(3)
+    const ok = send([...LETTER, '--signature', 'hu'])
     expect(ok.status, ok.stderr).toBe(0)
     expect(stubSent(ok.stdout)).not.toBe(null)
-    expect(consumed('ap-sig')).toBe(true)
+    const sent = stubForm(ok.stdout)!
+    expect(sent.contentType).toBe('HTML')
+    expect(sent.inline).toEqual([{ name: 'hu-logo.png', referenced: true }])
+    for (const bad of [['--signature', 'de'], ['--signature', 'hu', '--html']]) {
+      const r = send([...LETTER, ...bad])
+      expect(r.status, bad.join(' ')).toBe(2)
+      expect(stubSent(r.stdout)).toBe(null)
+    }
   })
 
   // PR #2983 (Dani B1): a threaded reply is bounded by its original, before the
