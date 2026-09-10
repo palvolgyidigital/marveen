@@ -23,6 +23,11 @@
 // among them, and the subject is the one Graph sets, "RE: <original subject>".
 // That is the subject the gates read and the approval binds; --subject may be
 // left out, and a different one is refused.
+//   tsx scripts/graph-mail.ts send --to a@b.hu --subject "..." --body - < /abs/path/body.html
+//
+// `--body -` takes the body from stdin. HTML bodies MUST go this way: an inline
+// `--body '<p>..'` trips the outgoing-copy-gate, which reads the `<p>` as a shell
+// redirect and refuses the send as uninspectable.
 //
 // --attach does NOT take an arbitrary path. The file must sit inside the
 // attachment drop directory (GRAPH_MAIL_ATTACH_DIR, default
@@ -287,7 +292,14 @@ async function main(): Promise<void> {
       const to = flag('to')
       const replyToId = flag('reply-to')
       const typedSubject = flag('subject')
-      const body = flag('body')
+      // `--body -` reads the body from stdin. That is the ONLY way to send an HTML
+      // letter through this CLI: the outgoing-copy-gate scans the command text for a
+      // single `<` and takes what follows for a redirect target, so an inline
+      // `--body '<p>...'` is refused with "a torzs-fajl nem olvashato (p: ...)".
+      // With `--body - < /abs/path/body.html` the gate reads the very file the CLI
+      // sends, which is what it wants to inspect. Measured 2026-09-10.
+      const bodyFlag = flag('body')
+      const body = bodyFlag === '-' ? readFileSync(0, 'utf-8') : bodyFlag
       if (!to || (!typedSubject && !replyToId) || body === undefined) {
         console.error('send requires --to, --subject and --body (--subject may be left out with --reply-to)')
         process.exit(2)
