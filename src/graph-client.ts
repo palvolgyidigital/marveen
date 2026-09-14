@@ -19,9 +19,11 @@ import { fileURLToPath } from 'node:url'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const PROJECT_ROOT = join(__dirname, '..')
 
-// Gitignored KEY=value credentials file at the repo root. Path is overridable
-// so an operator can relocate it (e.g. outside the repo) without code changes.
-export const CREDS_PATH = process.env.MARVEEN_MAIL_CREDS || join(PROJECT_ROOT, 'marveen-mail-ugyfelkod')
+// Gitignored KEY=value credentials file. Path is overridable so an operator can
+// relocate it (e.g. outside the repo) without code changes.
+// PDB fork (9e06e73c): this install keeps it at store/.m365-innova-credentials;
+// upstream's repo-root marveen-mail-ugyfelkod does not exist here.
+export const CREDS_PATH = process.env.MARVEEN_MAIL_CREDS || join(PROJECT_ROOT, 'store', '.m365-innova-credentials')
 
 export const GRAPH_BASE = 'https://graph.microsoft.com/v1.0'
 const REQUEST_TIMEOUT_MS = 20_000

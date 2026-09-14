@@ -1497,8 +1497,42 @@ export function isPairedChatId(agentName: string, chatId: string): boolean {
  *  deliverable by construction. Deliberately NOT falling back to
  *  ALLOWED_CHAT_ID: that is the boss's chat, and pointing a sub-agent's result
  *  there is the precise bug the old sentinel existed to avoid. */
+// WRONGRECIP819 (Marci, 2026-08-19, kanban f1217c23): "first allowlist entry"
+// is a HEURISTIC, not a stated fact -- access.json has no owner field, so with
+// 2+ DM contacts a reordering silently redirects a scheduled task's result to
+// the wrong person. Measured on this host: 6 of 7 enabled sub-agent `task`
+// schedules either contradicted their own explicit recipient with a
+// wrapper-injected chat_id, or carried no real Telegram target at all and
+// still got a spurious "send this to the owner" instruction.
+//
+// An agent NEVER guesses among 2+ candidates, on ANY provider. Precedence:
+//   1./2. A task's own telegramChatId ('none' = no target, a value = pinned)
+//      is applied by resolveTaskChannelTarget before this is reached.
+//   3. agentName is the MAIN agent     -> the owner's chat: the main agent's
+//      bound channel genuinely IS the owner's, by design. (PDB fork: the main
+//      agent's access.json lists five paired colleagues, so reading it as a
+//      DM-contact count would make every unpinned main-agent task ambiguous.)
+//   4. Otherwise the agent's own access.json: exactly one DM contact is
+//      unambiguous; 2+ is a guess, so the result carries ambiguousCandidates
+//      and the caller MUST skip delivery rather than pick the first.
 export function resolveBoundChannel(agentName: string, providerOverride?: ChannelProviderType): BoundChannel {
   const provider = providerOverride ?? resolveAgentProvider(agentName)
+  if (agentName === MAIN_AGENT_ID) {
+    // #2390 (Marci, Telegram 13094): on Discord an allowFrom entry is a user id,
+    // never a delivery target -- resolveOwnerChatId's generic "first allowFrom
+    // entry" fallback does not know this. The configured override wins; only the
+    // access.json fallback for Discord takes discordBoundChannelFromAccess's rule.
+    const configured = normalizeChatId(configuredOwnerChatFor(provider))
+    if (configured) return { provider, chatId: configured }
+    if (provider === 'discord') {
+      try {
+        const raw = JSON.parse(readFileSync(boundAccessPath(agentName, provider), 'utf-8')) as Record<string, unknown>
+        return { provider, ...discordBoundChannelFromAccess(raw) }
+      } catch { return { provider, chatId: null } }
+    }
+    return { provider, chatId: resolveOwnerChatId(undefined, configuredOwnerChatFor(provider), provider) }
+  }
+
   try {
     const raw = JSON.parse(readFileSync(boundAccessPath(agentName, provider), 'utf-8')) as Record<string, unknown>
     // #2390: on Discord the allowFrom entries are user ids, never targets, so

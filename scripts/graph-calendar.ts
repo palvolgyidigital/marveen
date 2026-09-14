@@ -13,7 +13,7 @@
 // (2026-10-16T09:00). No Z suffix, no offset arithmetic by hand: the zone
 // travels with the request.
 //
-// Credentials come from the gitignored marveen-mail-ugyfelkod file (override
+// Credentials come from the gitignored store/.m365-innova-credentials file (override
 // with MARVEEN_MAIL_CREDS) -- the same file and the same app registration the
 // mailbox uses.
 
