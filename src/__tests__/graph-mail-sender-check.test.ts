@@ -50,7 +50,7 @@ const stubSent = (out: string) => {
 }
 const stubForm = (out: string) => {
   const line = out.split('\n').find((l) => l.startsWith('STUB-FORM '))
-  return line ? JSON.parse(line.slice('STUB-FORM '.length)) as { contentType?: string; inline: Array<{ name?: string; referenced: boolean }> } : null
+  return line ? JSON.parse(line.slice('STUB-FORM '.length)) as { contentType?: string; inline: Array<{ name?: string; referenced: boolean }>; files: string[] } : null
 }
 const anchorOf = (err: string) => err.match(/\b([0-9a-f]{64})\b/)?.[1] ?? null
 
@@ -76,12 +76,12 @@ beforeAll(() => {
     "  console.log('STUB-TOKEN consumed=' + consumedNow())",
     "  if (process.env.STUB_TOKEN_FAIL) throw new Error('graph-mail: token request failed (401 invalid_client)')",
     '}',
-    'export async function sendMail(o: { to: string[]; cc?: string[]; subject: string; body: string; contentType?: string; inlineImages?: Array<{ cid: string; name?: string }> }) {',
+    'export async function sendMail(o: { to: string[]; cc?: string[]; subject: string; body: string; contentType?: string; inlineImages?: Array<{ cid: string; name?: string }>; attachments?: Array<{ name: string }> }) {',
     "  console.log('STUB-SEND consumed=' + consumedNow())",
     "  if (process.env.STUB_SEND_FAIL) throw new Error('graph-mail: sendMail failed (503)')",
     "  const inline = (o.inlineImages ?? []).map((i) => ({ name: i.name, referenced: o.body.includes('cid:' + i.cid) }))",
     "  console.log('STUB-SENT ' + JSON.stringify({ to: o.to, cc: o.cc }))",
-    "  console.log('STUB-FORM ' + JSON.stringify({ contentType: o.contentType, inline }))",
+    "  console.log('STUB-FORM ' + JSON.stringify({ contentType: o.contentType, inline, files: (o.attachments ?? []).map((a) => a.name) }))",
     '}',
     'export async function listMessages() { return [] }',
     // --reply-to reads the original first: a fixed one, from a@example.com, Reply-To r@example.com
@@ -279,6 +279,10 @@ describe('graph-mail.ts enforces the email_send level itself', () => {
     const sent = stubForm(ok.stdout)!
     expect(sent.contentType).toBe('HTML')
     expect(sent.inline).toEqual([{ name: 'hu-logo.png', referenced: true }])
+    // ATTACHDUPE925: an --attach file and the inline logo both go out, neither shadows the other.
+    const both = send([...LETTER, '--signature', 'hu', '--attach', 'offer.pdf'])
+    expect(both.status, both.stderr).toBe(0)
+    expect(stubForm(both.stdout)).toMatchObject({ files: ['offer.pdf'], inline: [{ name: 'hu-logo.png', referenced: true }] })
     for (const bad of [['--signature', 'de'], ['--signature', 'hu', '--html']]) {
       const r = send([...LETTER, ...bad])
       expect(r.status, bad.join(' ')).toBe(2)

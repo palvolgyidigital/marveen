@@ -353,6 +353,10 @@ async function main(): Promise<void> {
       // sendMail reuses the token (APPROVALPRECHECK1122).
       await ensureToken()
       senderCheckOrExit(letter)
+      // ATTACHDUPE925 (measured live 2026-09-25): the --attach file and the
+      // signature's inline logo once shared one `attachments` key and the logo
+      // silently replaced the file. They now travel in two separate fields
+      // (attachments / inlineImages), so neither can shadow the other.
       await sendMail({
         attachments,
         to: toList,
