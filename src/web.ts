@@ -137,6 +137,7 @@ import { tryHandleNotes } from './web/routes/notes.js'
 import { tryHandlePromises } from './web/routes/promises.js'
 import { tryHandlePdfRender } from './web/routes/pdf-render.js'
 import { tryHandleVideoReview } from './web/routes/video-review.js'
+import { tryHandlePartners } from './web/routes/partners.js'
 import { tryHandleToolLog } from './web/routes/tool-log.js'
 import { tryHandleSpans } from './web/routes/spans.js'
 import { tryHandleSkillUsage } from './web/routes/skill-usage.js'
@@ -371,6 +372,7 @@ export function startWebServer(port = 3420): http.Server {
       if (await tryHandlePromises(routeCtx)) return
       if (await tryHandlePdfRender(routeCtx)) return
       if (await tryHandleVideoReview(routeCtx, WEB_DIR)) return
+      if (await tryHandlePartners(routeCtx)) return
       if (await tryHandleSpans(routeCtx)) return
       if (await tryHandleToolLog(routeCtx)) return
       if (await tryHandleSkillUsage(routeCtx)) return
