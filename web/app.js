@@ -1276,7 +1276,9 @@ let kanbanSearchQuery = ''
 // Persisted in localStorage (kanbanStoredSort).
 let kanbanSortBy = 'manual'
 // Every value the sort dropdown offers besides 'manual'.
-const KANBAN_SORTS = ['priority_due', 'seq_asc', 'seq_desc', 'created_asc', 'created_desc', 'updated_desc']
+// PDB fork: the last three are our 2026-10-09 views (David's request), kept beside upstream's priority_due.
+const KANBAN_SORTS = ['priority_due', 'seq_asc', 'seq_desc', 'created_asc', 'created_desc', 'updated_desc',
+  'priority', 'stale', 'due']
 // The stored sort choice (localStorage 'marveen.kanbanSortBy', the same key as
 // before 'priority_due' existed) as a sort to apply, or null to keep the
 // default. A stored 'manual' is kept as it is: it is the default, and an
