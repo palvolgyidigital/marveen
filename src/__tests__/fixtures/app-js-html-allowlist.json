@@ -177,5 +177,8 @@
  "tuFormatTokens::return::String(n)": "SAFE-NUM [n=8]: isNaN(n) returns '0' first, so only a value that converts to a number reaches String(n)",
  "tuGetColor::style::TU_COLORS[agent] || tuAssignedColors[agent] || '#64748b'": "SAFE-CONST [n=4]: color = tuGetColor(a): TU_COLORS / tuAssignedColors palette (hex or generated hsl()) or \"#64748b\"; agent name is only a lookup key. A key like \"constructor\" would yield native-fun",
  "tuGetModelColor::style::TU_MODEL_COLORS[idx % TU_MODEL_COLORS.length]": "SAFE-CONST [n=1]: fixed TU_MODEL_COLORS palette indexed by a number",
- "runOutcomeCell::attr:class::RUN_OUTCOME_CLASS[run.outcome] || 'badge-paused'": "SAFE-CONST [n=1]: RUN_OUTCOME_CLASS map or literal 'badge-paused'; outcome values are server-written TaskRunOutcome strings"
+ "runOutcomeCell::attr:class::RUN_OUTCOME_CLASS[run.outcome] || 'badge-paused'": "SAFE-CONST [n=1]: RUN_OUTCOME_CLASS map or literal 'badge-paused'; outcome values are server-written TaskRunOutcome strings",
+ "pnCsatolmanyKepek::.src=::URL.createObjectURL(await r.blob())": "SAFE-CONST [n=1]: blob: objectURL a tokennel lehuzott belyegkep-valaszbol",
+ "pnFajlMegnyit::.href=::url": "SAFE-CONST [n=1]: ugyanaz a blob: objectURL, a felugro-blokkolas melletti letoltes-agban",
+ "pnFajlMegnyit::window.open::url": "SAFE-CONST [n=1]: url = URL.createObjectURL(await r.blob()), a bongeszo sajat blob: cime a letoltott csatolmanyra"
 }
