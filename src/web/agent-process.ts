@@ -68,7 +68,8 @@ import { provisionMemoryBoundaryDir } from './memory-boundary.js'
 import { renameSharedCredentialsIfSafe } from './claude-credentials-guard.js'
 import { atomicWriteFileSync, writeMcpJsonFile, tightenMcpJsonMode } from './atomic-write.js'
 import { agentIsolatedConfigDir, setCodeModeCaveats, syncCodeModeMarker } from './code-mode-caveats.js'
-import { paneTyped } from './pane-text.js'
+import { paneTyped, paneOneLine } from './pane-text.js'
+import { applyAgentMemoryScope } from './agent-memory-scope.js'
 import { withSessionSendLock, tryAcquireSessionSendLane, type SendLockMode } from './session-send-lock.js'
 import {
   buildTmuxInvocation,
@@ -4019,6 +4020,11 @@ export async function startAgentProcess(name: string, opts: StartOpts = {}): Pro
     }
     // CODEMODEFOLLOW1119: the same mode for scripts/watchdog.sh's relaunch, on every start (see code-mode-caveats.ts).
     try { syncCodeModeMarker(name, codeModeOn) } catch (err) { logger.error({ err, name }, 'Code Mode: could not update the watchdog marker') }
+    // AGENTMEMCAP1029: caps this pane's own systemd auto-scope (see agent-memory-scope.ts
+    // for why that scope, not a new systemd-run wrap). runAsUser agents are skipped here,
+    // not capped: a cross-user `systemctl --user` call would need sudo/dbus into another
+    // user's session, which this helper deliberately does not attempt.
+    applyAgentMemoryScope(session, { crossUser: !!startTarget.runAsUser })
 
     logger.info({ name, session, channelDir: agentChannelDir, runAsUser: startTarget.runAsUser ?? null }, 'Agent tmux session started')
     // APRO920 (c)(2): the --model value actually passed, with the config-chain
@@ -4094,6 +4100,10 @@ export async function startAgentProcess(name: string, opts: StartOpts = {}): Pro
             // package files are missing or the shell is broken; no context-less start, the owner gets a notice.
             if (prepareFallbackClaudeMd(name, dir, fallbackCwd) === 'refused') return
             runTmux(null, ['new-session', '-d', '-s', session, ...tmuxPaneSizeArgs(), buildLaunchCmd(fallbackCwd)], { timeout: 10000 })
+            // AGENTMEMCAP1029: same cap as the primary start path (see above); this
+            // fallback already always runs as the default user (target null), so no
+            // crossUser skip is needed here.
+            applyAgentMemoryScope(session)
             logger.warn({ name, session, fallbackCwd }, 'Agent --channels EPERM in trusted dir; relaunched from /tmp fallback')
           } catch (err) {
             logger.error({ err, name, session }, 'EPERM /tmp fallback relaunch failed')
