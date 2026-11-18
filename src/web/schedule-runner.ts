@@ -1520,8 +1520,11 @@ export function resolveBoundChannel(agentName: string, providerOverride?: Channe
   if (agentName === MAIN_AGENT_ID) {
     // #2390 (Marci, Telegram 13094): on Discord an allowFrom entry is a user id,
     // never a delivery target -- resolveOwnerChatId's generic "first allowFrom
-    // entry" fallback does not know this. The configured override wins; only the
-    // access.json fallback for Discord takes discordBoundChannelFromAccess's rule.
+    // entry" fallback does not know this, so a main agent paired to exactly one
+    // Discord DM contact got THAT USER'S OWN id handed back as the chat to send
+    // to. The configured-override precedence stays exactly as resolveOwnerChatId
+    // applies it (untouched); only the access.json fallback for Discord takes
+    // discordBoundChannelFromAccess's rule instead. Telegram/Slack unchanged.
     const configured = normalizeChatId(configuredOwnerChatFor(provider))
     if (configured) return { provider, chatId: configured }
     if (provider === 'discord') {
