@@ -81,6 +81,7 @@ const BLOCKS = [
   'api-helper',
   'background-checkpoint',
   'pane-at-escape',
+  'david-grants-fleetwide',
 ]
 
 const tgEnv = (agent: string) => join(tmpRoot, 'agents', agent, '.claude', 'channels', 'telegram', '.env')

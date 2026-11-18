@@ -47,6 +47,7 @@ const SEQUENCE = [
   'ensureBackgroundCheckpointSection(name)',
   'ensurePaneAtEscapeSection(name)',
   'ensureSoulSection(name)',
+  'ensureDavidGrantsSection(name)',
 ]
 
 describe('the start-time writers of an agent CLAUDE.md', () => {
