@@ -22,7 +22,7 @@ import {
 import {
   registerScheduledTask, unregisterScheduledTask, verifyScheduledTask, describeVerdict,
 } from '../schedule-registry.js'
-import { runScheduledTaskNow } from '../schedule-runner.js'
+import { runScheduledTaskNow, resolveTaskChannelTarget, isPairedChatId } from '../schedule-runner.js'
 import type { RouteContext } from './types.js'
 import { mayActAsOwner, refuseOwner } from './auth.js'
 import { recordAction } from '../../action-log.js'
@@ -297,7 +297,7 @@ Az eredmeny CSAK a kibovitett prompt szovege legyen, semmi mas. Ne hasznalj code
       throw err
     }
     const data = JSON.parse(body.toString()) as {
-      name: string; description: string; prompt: string; schedule: string; agent?: string; type?: string; skipIfBusy?: boolean; forceSend?: boolean; targetSession?: string; once?: boolean
+      name: string; description: string; prompt: string; schedule: string; agent?: string; type?: string; skipIfBusy?: boolean; forceSend?: boolean; targetSession?: string; once?: boolean; telegramChatId?: string
     }
     const name = sanitizeScheduleName(data.name || '')
     if (!name) { json(res, { error: 'Name is required' }, 400); return true }
@@ -314,8 +314,15 @@ Az eredmeny CSAK a kibovitett prompt szovege legyen, semmi mas. Ne hasznalj code
     // The create below writes only type and targetSession of the owner fields; any other one with a value used to be
     // dropped behind a 200. Refuse it by name, so the caller sets it after creation instead of believing it is set.
     // telegramChatId 'none' is no delivery instruction, not a value: skipped here as in changedScheduleOwnerFields.
+    // PDB fork (Marci 2026-12-07, option C): this POST writes telegramChatId (BOBGATE902 below), so a chat id is not an
+    // unwritten field when the create may set it: from an owner session, or when the id is already one of the TARGET
+    // agent's paired senders (allowFrom of the same access.json the delivery fallback reads -- no new reach, the
+    // fallback could deliver there anyway). Any other chat id keeps upstream's 400.
+    const chatIdOk = (v: unknown) => typeof v === 'string' && v.trim() !== '' &&
+      (mayActAsOwner(ctx.auth, req) || isPairedChatId(data.agent || MAIN_AGENT_ID, v))
     const unwritten = SCHEDULE_OWNER_FIELDS.filter((k) => {
       const v = (data as Record<string, unknown>)[k]
+      if (k === 'telegramChatId' && chatIdOk(v)) return false
       return k !== 'type' && k !== 'targetSession' && v != null && v !== '' && !(k === 'telegramChatId' && v === 'none')
     })
     if (unwritten.length > 0) {
@@ -338,22 +345,42 @@ Az eredmeny CSAK a kibovitett prompt szovege legyen, semmi mas. Ne hasznalj code
     const dir = join(SCHEDULED_TASKS_DIR, name)
     if (existsSync(dir)) { json(res, { error: 'Schedule already exists' }, 409); return true }
 
+    // BOBGATE902: telegramChatId used to be silently dropped here -- the type
+    // cast above didn't list it and this object literal didn't copy it, so a
+    // POST that targeted e.g. David's chat_id landed with NO telegramChatId
+    // on disk. resolveBoundChannel then fell back to the creating agent's own
+    // owner chat, so the message went to the WRONG recipient with no error at
+    // all -- the same failure class as the 2026-08-31 misaddressed-reply
+    // incident, just produced by the API instead of by a hand-typed reply.
+    // writeScheduledTask (scheduled-tasks-io.ts) already normalizes/accepts
+    // the field and PUT already passed it through untouched; only this POST
+    // object literal needed the field added.
+    const agentName = data.agent || MAIN_AGENT_ID
+    const telegramChatId = data.telegramChatId?.trim() || undefined
     const written = writeScheduledTask(name, {
       description: data.description || '',
       prompt: data.prompt.trim(),
       schedule: data.schedule.trim(),
-      agent: data.agent || MAIN_AGENT_ID,
+      agent: agentName,
       enabled: true,
       type: data.type || 'task',
       skipIfBusy: data.skipIfBusy === true,
       forceSend: data.forceSend === true,
       targetSession: data.targetSession || undefined,
       once: data.once,
+      telegramChatId,
     })
     if (!registerAfterWrite(res, name, 'api:create', written, { noUnwrittenDirFiles: true })) return true
     logger.info({ name, schedule: data.schedule, once: data.once === true }, 'Scheduled task created')
     recordScheduleAction(ctx, 'create', name, `cron ${data.schedule.trim()}, agent ${data.agent || MAIN_AGENT_ID}`)
-    json(res, { ok: true, name })
+    // Report the ACTUALLY RESOLVED delivery target, not just ok:true -- so a
+    // caller can catch a misconfiguration (wrong/missing chat_id, ambiguous
+    // sub-agent DM set) from the response itself, without re-reading the
+    // task-config.json file as the only way to verify (Pedro's request,
+    // msg 2611, 2026-09-02). resolveTaskChannelTarget is the runner's own
+    // precedence, so the answer is the target the task will really use.
+    const delivery = resolveTaskChannelTarget({ agent: agentName, telegramChatId })
+    json(res, { ok: true, name, delivery })
     return true
   }
 

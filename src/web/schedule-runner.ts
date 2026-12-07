@@ -1437,6 +1437,29 @@ export function discordBoundChannelFromAccess(raw: unknown): { chatId: string | 
   return users.length > 0 ? { chatId: null, discordNoChannel: true } : { chatId: null }
 }
 
+/** The access.json the agent's bound channel is read from: the main agent's install-scoped (or env-overridden)
+ *  channel state dir, a sub-agent's own <agent>/.claude/channels/<provider>. resolveBoundChannel and
+ *  isPairedChatId both read this one path, so "paired" means exactly what the delivery fallback reads. */
+export function boundAccessPath(agentName: string, providerOverride?: ChannelProviderType): string {
+  const provider = providerOverride ?? resolveAgentProvider(agentName)
+  const dir = agentName === MAIN_AGENT_ID
+    ? channelStateDir(provider)
+    : channelStateDir(provider, agentDir(agentName))
+  return join(dir, 'access.json')
+}
+
+/** PDB fork (0b3b26f9 rebase, Marci 2026-12-07 option C): whether chatId is one of the agent's already paired
+ *  senders (allowFrom of the agent's bound access.json). An unreadable or absent file is "not paired" (fail closed). */
+export function isPairedChatId(agentName: string, chatId: string): boolean {
+  const want = chatId.trim()
+  if (!want) return false
+  try {
+    const raw = JSON.parse(readFileSync(boundAccessPath(agentName), 'utf-8')) as Record<string, unknown>
+    const allow = Array.isArray(raw?.allowFrom) ? raw.allowFrom : []
+    return allow.some((x) => (typeof x === 'string' || typeof x === 'number') && String(x).trim() === want)
+  } catch { return false }
+}
+
 /** The agent's own bound channel + chat, or {provider, chatId:null} when no
  *  binding exists. Reads <agent channels dir>/<provider>/access.json -- the
  *  exact file the plugin's assertAllowedChat enforces, so a resolved id is
@@ -1445,11 +1468,8 @@ export function discordBoundChannelFromAccess(raw: unknown): { chatId: string | 
  *  there is the precise bug the old sentinel existed to avoid. */
 export function resolveBoundChannel(agentName: string, providerOverride?: ChannelProviderType): BoundChannel {
   const provider = providerOverride ?? resolveAgentProvider(agentName)
-  const dir = agentName === MAIN_AGENT_ID
-    ? channelStateDir(provider)
-    : channelStateDir(provider, agentDir(agentName))
   try {
-    const raw = JSON.parse(readFileSync(join(dir, 'access.json'), 'utf-8')) as Record<string, unknown>
+    const raw = JSON.parse(readFileSync(boundAccessPath(agentName, provider), 'utf-8')) as Record<string, unknown>
     // #2390: on Discord the allowFrom entries are user ids, never targets, so
     // their count is no ambiguity either; only a groups channel resolves.
     if (provider === 'discord') return { provider, ...discordBoundChannelFromAccess(raw) }

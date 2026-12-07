@@ -275,6 +275,36 @@ describe('POST /api/schedules: an owner field the create does not write is refus
     expect(r.status).toBe(400)
     expect(r.json().fields).toEqual(['telegramChatId'])
   })
+
+  // PDB fork (Marci 2026-12-07, option C): a chat id the TARGET agent has already paired (allowFrom of its bound
+  // access.json, the file the delivery fallback reads) may be pinned on create with the shared token, and is written.
+  it('a chat id already in the target agent\'s paired allowFrom: the create passes and the id is written (PDB option C)', async () => {
+    const access = join(tmpRoot, 'agents', 'proba-ugynok', '.claude', 'channels', 'telegram')
+    mkdirSync(access, { recursive: true })
+    writeFileSync(join(access, 'access.json'), JSON.stringify({ dmPolicy: 'allowlist', allowFrom: ['8918812779', '8321555318'] }))
+    try {
+      const r = await create(TOKEN, { name: 'new-chat-paired', agent: 'proba-ugynok', telegramChatId: '8918812779' })
+      expect(r.status).toBe(200)
+      expect(cfg('new-chat-paired').telegramChatId).toBe('8918812779')
+      expect((r.json().delivery as Record<string, unknown>).chatId).toBe('8918812779')
+      // The same agent, an id it has NOT paired: still upstream's 400, nothing written.
+      const r2 = await create(TOKEN, { name: 'new-chat-unpaired', agent: 'proba-ugynok', telegramChatId: '12345' })
+      expect(r2.status).toBe(400)
+      expect(r2.json().fields).toEqual(['telegramChatId'])
+      expect(existsSync(join(io.SCHEDULED_TASKS_DIR, 'new-chat-unpaired'))).toBe(false)
+      // Paired to ANOTHER agent is not enough: the check reads the target agent's own file.
+      const r3 = await create(TOKEN, { name: 'new-chat-other', agent: 'masik-ugynok', telegramChatId: '8918812779' })
+      expect(r3.status).toBe(400)
+    } finally {
+      rmSync(join(tmpRoot, 'agents'), { recursive: true, force: true })
+    }
+  })
+
+  it('an owner session may pin any chat id on create (PDB option C)', async () => {
+    const r = await create(SESSION, { name: 'new-chat-owner', telegramChatId: '12345' })
+    expect(r.status).toBe(200)
+    expect(cfg('new-chat-owner').telegramChatId).toBe('12345')
+  })
 })
 
 describe('/api/migrate/scan and /run are owner-only, refused before the body is read', () => {
