@@ -4057,7 +4057,7 @@ async function showCardDetail(card) {
         showToast(t('kanban.toast.card_closed'))
         loadKanban()
       } catch {
-        showToast(t('kanban.toast.card_close_error'))
+        showToast(t('kanban.toast.card_close_error'), 'error')
       }
     }
   }
@@ -26691,7 +26691,7 @@ const PN_FELELOSOK = [
 /** A legordulo tartalma. `kivalasztott` nelkul a "nincs felelos" sor az aktiv. */
 function _felelosOpciok(kivalasztott) {
   const k = kivalasztott || ''
-  const ures = `<option value=""${k === '' ? ' selected' : ''}>nincs felelős</option>`
+  const ures = `<option${k === '' ? ' selected' : ''} value="">nincs felelős</option>`
   const csoportok = PN_FELELOSOK.map(cs =>
     `<optgroup label="${escapeHtml(cs.csoport)}">` +
     cs.tagok.map(([ertek, nev]) =>
