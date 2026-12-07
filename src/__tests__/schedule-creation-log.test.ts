@@ -73,12 +73,12 @@ describe('POST /api/schedules: the creation log is actually wired in (source con
     return src.slice(start, end)
   }
 
-  it('logs AFTER resolveBoundChannel, so the delivery resolution is captured, and BEFORE the response', () => {
+  it('logs AFTER the delivery resolution (resolveTaskChannelTarget), so the delivery resolution is captured, and BEFORE the response', () => {
     const body = postHandlerBody()
-    const deliveryIdx = body.indexOf('resolveBoundChannel(agentName')
+    const deliveryIdx = body.indexOf('resolveTaskChannelTarget({ agent: agentName')
     const logIdx = body.indexOf('appendScheduleCreationLog(')
     const jsonIdx = body.indexOf('json(res, { ok: true, name, delivery }')
-    expect(deliveryIdx, 'resolveBoundChannel call not found').toBeGreaterThan(-1)
+    expect(deliveryIdx, 'resolveTaskChannelTarget call not found').toBeGreaterThan(-1)
     expect(logIdx, 'appendScheduleCreationLog call not found').toBeGreaterThan(-1)
     expect(jsonIdx, 'the ok:true response not found').toBeGreaterThan(-1)
     expect(logIdx).toBeGreaterThan(deliveryIdx)
