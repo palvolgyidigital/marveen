@@ -27569,7 +27569,7 @@ async function patchContactName(partnerId, contactId, input) {
   const nev = (input.value || '').trim()
   if (!nev) {
     input.value = eredeti
-    showToast(t('partners.toast.contact_name_required'), 'error')
+    showToast(t('partners.toast.contact_name_required'), 'warn')
     return
   }
   if (nev === eredeti.trim()) { input.value = eredeti; return }
@@ -27581,7 +27581,7 @@ async function patchTaskTitle(partnerId, cardId, input) {
   const cim = (input.value || '').trim()
   if (!cim) {
     input.value = eredeti
-    showToast(t('partners.toast.task_title_required'), 'error')
+    showToast(t('partners.toast.task_title_required'), 'warn')
     return
   }
   if (cim === eredeti.trim()) { input.value = eredeti; return }
