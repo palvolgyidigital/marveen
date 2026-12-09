@@ -27474,7 +27474,7 @@ async function patchTask(partnerId, cardId, mezok) {
   } catch (e) {
     // Nem nema bukas: visszatoltjuk a lapot, hogy a VALODI allapot latszodjon,
     // es kiirjuk, mi tortent. Egy sikertelennek latszo mentes rosszabb, mint egy hiba.
-    alert('A módosítás nem sikerült: ' + String(e.message || e))
+    showToast(t('partners.toast.patch_failed', { msg: String(e.message || e) }), 'error')
     await openPartner(partnerId)
   }
 }
@@ -27555,7 +27555,7 @@ async function patchContact(partnerId, contactId, mezok) {
     }
     await openPartner(partnerId)
   } catch (e) {
-    alert('A kapcsolattartó módosítása nem sikerült: ' + String(e.message || e))
+    showToast(t('partners.toast.contact_patch_failed', { msg: String(e.message || e) }), 'error')
     await openPartner(partnerId)
   }
 }
@@ -27569,7 +27569,7 @@ async function patchContactName(partnerId, contactId, input) {
   const nev = (input.value || '').trim()
   if (!nev) {
     input.value = eredeti
-    alert('Név nélkül nem mentem el a kapcsolattartót. A régi név visszaállt.')
+    showToast(t('partners.toast.contact_name_required'), 'error')
     return
   }
   if (nev === eredeti.trim()) { input.value = eredeti; return }
@@ -27581,7 +27581,7 @@ async function patchTaskTitle(partnerId, cardId, input) {
   const cim = (input.value || '').trim()
   if (!cim) {
     input.value = eredeti
-    alert('Cím nélkül nem mentem el a feladatot. A régi cím visszaállt.')
+    showToast(t('partners.toast.task_title_required'), 'error')
     return
   }
   if (cim === eredeti.trim()) { input.value = eredeti; return }
@@ -27612,7 +27612,7 @@ async function deleteTask(partnerId, cardId, cim, lepes) {
     }
     await openPartner(partnerId)
   } catch (e) {
-    alert('A törlés nem sikerült: ' + String(e.message || e))
+    showToast(t('partners.toast.delete_failed', { msg: String(e.message || e) }), 'error')
     await openPartner(partnerId)
   }
 }
@@ -27631,7 +27631,7 @@ async function deleteContact(partnerId, contactId, nev) {
     }
     await openPartner(partnerId)
   } catch (e) {
-    alert('A törlés nem sikerült: ' + String(e.message || e))
+    showToast(t('partners.toast.delete_failed', { msg: String(e.message || e) }), 'error')
     await openPartner(partnerId)
   }
 }
@@ -27778,7 +27778,7 @@ async function pnFajlMegnyit(ev, attachmentId, nev) {
     // Az objectURL a lap eletehez kotodik; egy perc utan felszabaditjuk.
     setTimeout(() => URL.revokeObjectURL(url), 60000)
   } catch (e) {
-    alert('A csatolmányt nem sikerült megnyitni (' + String(e.message || e) + ').')
+    showToast(t('partners.toast.attachment_open_failed', { msg: String(e.message || e) }), 'error')
   }
 }
 
@@ -27803,7 +27803,7 @@ async function pnFajlFeltolt(partnerId, cardId, input) {
   const nev = fajl.name
   input.value = ''
   if (fajl.size > 20 * 1024 * 1024) {
-    alert(`A fájl ${(fajl.size / 1024 / 1024).toFixed(1)} MB, a határ 20 MB. Ezt nem töltöm fel: ${nev}`)
+    showToast(t('partners.toast.file_too_large', { size: (fajl.size / 1024 / 1024).toFixed(1), nev }), 'error')
     return
   }
   const fd = new FormData()
@@ -27818,7 +27818,7 @@ async function pnFajlFeltolt(partnerId, cardId, input) {
     await openPartner(partnerId)
   } catch (e) {
     // A BUKAS NEM NEMA: enelkul a felhasznalo azt hinne, hogy felment.
-    alert(`A fájlt nem sikerült feltölteni (${String(e.message || e)}): ${nev}`)
+    showToast(t('partners.toast.attachment_upload_failed', { msg: String(e.message || e), nev }), 'error')
   }
 }
 
@@ -27829,7 +27829,7 @@ async function pnFajlTorles(partnerId, attachmentId, nev) {
     if (!r.ok) throw new Error('HTTP ' + r.status)
     await openPartner(partnerId)
   } catch (e) {
-    alert('A csatolmányt nem sikerült törölni (' + String(e.message || e) + ').')
+    showToast(t('partners.toast.attachment_delete_failed', { msg: String(e.message || e) }), 'error')
   }
 }
 
