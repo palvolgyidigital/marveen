@@ -3319,4 +3319,23 @@ window._i18n.hu = {
   'schedules.form.name_ph': 'pl. reggeli-napindito',
   'memories.form.keywords_ph': 'pl. marketing, kampány, ROI',
   'connectors.field.name_ph': 'pl. google-drive',
+
+  // --- Partners ---
+  'partners.loading': 'Betöltés...',
+  'partners.type.beszallito': 'Beszállító',
+  'partners.type.vevo': 'Vevő',
+  'partners.type.szolgaltato': 'Szolgáltató',
+  'partners.type.erdeklodo': 'Érdeklődő',
+  'partners.type.maganvasarlo': 'Magánvásárlók',
+  'partners.assignee_filter_title': 'Szűrés a feladatok felelősére',
+  'partners.search_ph': 'Keresés: cég, jegyzet, lépés',
+  'partners.toast.patch_failed': 'A módosítás nem sikerült: {msg}',
+  'partners.toast.contact_patch_failed': 'A kapcsolattartó módosítása nem sikerült: {msg}',
+  'partners.toast.contact_name_required': 'Név nélkül nem mentem el a kapcsolattartót. A régi név visszaállt.',
+  'partners.toast.task_title_required': 'Cím nélkül nem mentem el a feladatot. A régi cím visszaállt.',
+  'partners.toast.delete_failed': 'A törlés nem sikerült: {msg}',
+  'partners.toast.attachment_open_failed': 'A csatolmányt nem sikerült megnyitni ({msg}).',
+  'partners.toast.file_too_large': 'A fájl {size} MB, a határ 20 MB. Ezt nem töltöm fel: {nev}',
+  'partners.toast.attachment_upload_failed': 'A fájlt nem sikerült feltölteni ({msg}): {nev}',
+  'partners.toast.attachment_delete_failed': 'A csatolmányt nem sikerült törölni ({msg}).',
 }

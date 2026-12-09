@@ -3317,4 +3317,23 @@ window._i18n.en = {
   'schedules.form.name_ph': 'e.g. morning-briefing',
   'memories.form.keywords_ph': 'e.g. marketing, campaign, ROI',
   'connectors.field.name_ph': 'e.g. google-drive',
+
+  // --- Partners ---
+  'partners.loading': 'Loading...',
+  'partners.type.beszallito': 'Supplier',
+  'partners.type.vevo': 'Customer',
+  'partners.type.szolgaltato': 'Service provider',
+  'partners.type.erdeklodo': 'Lead',
+  'partners.type.maganvasarlo': 'Private buyers',
+  'partners.assignee_filter_title': 'Filter by task owner',
+  'partners.search_ph': 'Search: company, note, step',
+  'partners.toast.patch_failed': 'Could not save the change: {msg}',
+  'partners.toast.contact_patch_failed': 'Could not update the contact: {msg}',
+  'partners.toast.contact_name_required': 'The contact needs a name, nothing was saved. The old name is back.',
+  'partners.toast.task_title_required': 'The task needs a title, nothing was saved. The old title is back.',
+  'partners.toast.delete_failed': 'Could not delete: {msg}',
+  'partners.toast.attachment_open_failed': 'Could not open the attachment ({msg}).',
+  'partners.toast.file_too_large': 'The file is {size} MB, the limit is 20 MB. Not uploading: {nev}',
+  'partners.toast.attachment_upload_failed': 'Could not upload the file ({msg}): {nev}',
+  'partners.toast.attachment_delete_failed': 'Could not delete the attachment ({msg}).',
 }
