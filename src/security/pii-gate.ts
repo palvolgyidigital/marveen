@@ -685,6 +685,57 @@ export const PII_EXCEPTIONS: readonly PiiException[] = Object.freeze([
       "upstream/develop's own current copy of this file (verified by direct comparison before " +
       'this exception was written) -- already-public upstream content, not our data.',
   },
+  // 2026-12-09 upstream rebase (fe216417): upstream-authored lines, Marci 14633.
+  {
+    path: 'src/__tests__/agent-package-shell-guard.test.ts',
+    sha256: '00ecea819be6d8915d1d5b14084ec8f82feffac6ab534098baf147aa2a434717',
+    reason: "Marci's decision, Telegram 14633, 2026-12-09 11:34 ('Mehet'): the matched line comes from an UPSTREAM commit (an ancestor of upstream/develop, authored in Szotasz/marveen), carried into our fork by the 2026-12-07 upstream rebase (fe216417). Already-public upstream content, not our data; verified before writing this entry by checking the commit is in upstream/develop's history.",
+  },
+  {
+    path: 'src/web/agent-package/marker.ts',
+    sha256: '00ecea819be6d8915d1d5b14084ec8f82feffac6ab534098baf147aa2a434717',
+    reason: "Marci's decision, Telegram 14633, 2026-12-09 11:34 ('Mehet'): the matched line comes from an UPSTREAM commit (an ancestor of upstream/develop, authored in Szotasz/marveen), carried into our fork by the 2026-12-07 upstream rebase (fe216417). Already-public upstream content, not our data; verified before writing this entry by checking the commit is in upstream/develop's history.",
+  },
+  {
+    path: 'src/__tests__/brew-prefix-path.test.ts',
+    sha256: 'e1bf92542b2275127566d031e2441dfaa89a48641ef19626d5302470e53cad7d',
+    reason: "Marci's decision, Telegram 14633, 2026-12-09 11:34 ('Mehet'): the matched line comes from an UPSTREAM commit (an ancestor of upstream/develop, authored in Szotasz/marveen), carried into our fork by the 2026-12-07 upstream rebase (fe216417). Already-public upstream content, not our data; verified before writing this entry by checking the commit is in upstream/develop's history.",
+  },
+  {
+    path: 'src/__tests__/db-write-gate-definite-var.test.ts',
+    sha256: 'e41f27c64cc7c6c744264aceeb7e208d0af84423a92bdf6106eb67f7ea314879',
+    reason: "Marci's decision, Telegram 14633, 2026-12-09 11:34 ('Mehet'): the matched line comes from an UPSTREAM commit (an ancestor of upstream/develop, authored in Szotasz/marveen), carried into our fork by the 2026-12-07 upstream rebase (fe216417). Already-public upstream content, not our data; verified before writing this entry by checking the commit is in upstream/develop's history.",
+  },
+  {
+    path: 'src/__tests__/agent-file-memory.test.ts',
+    sha256: 'e41f27c64cc7c6c744264aceeb7e208d0af84423a92bdf6106eb67f7ea314879',
+    reason: "Marci's decision, Telegram 14633, 2026-12-09 11:34 ('Mehet'): the matched line comes from an UPSTREAM commit (an ancestor of upstream/develop, authored in Szotasz/marveen), carried into our fork by the 2026-12-07 upstream rebase (fe216417). Already-public upstream content, not our data; verified before writing this entry by checking the commit is in upstream/develop's history.",
+  },
+  {
+    path: 'docs/db-write-gate.md',
+    sha256: 'e41f27c64cc7c6c744264aceeb7e208d0af84423a92bdf6106eb67f7ea314879',
+    reason: "Marci's decision, Telegram 14633, 2026-12-09 11:34 ('Mehet'): the matched line comes from an UPSTREAM commit (an ancestor of upstream/develop, authored in Szotasz/marveen), carried into our fork by the 2026-12-07 upstream rebase (fe216417). Already-public upstream content, not our data; verified before writing this entry by checking the commit is in upstream/develop's history.",
+  },
+  {
+    path: 'scripts/hooks/send-invocation-cases.json',
+    sha256: '33b9b9f76080a228e4ab55b7e27b36620c8ce9aff2bc2f54929bcfdb5880eda5',
+    reason: "Marci's decision, Telegram 14633, 2026-12-09 11:34 ('Mehet'): the matched line comes from an UPSTREAM commit (an ancestor of upstream/develop, authored in Szotasz/marveen), carried into our fork by the 2026-12-07 upstream rebase (fe216417). Already-public upstream content, not our data; verified before writing this entry by checking the commit is in upstream/develop's history.",
+  },
+  {
+    path: 'src/__tests__/org-managed-settings.test.ts',
+    sha256: '2eea106e00c90e709c4f5006bd170a74685ba8ea14b7e2180338b4af4ee828b6',
+    reason: "Marci's decision, Telegram 14633, 2026-12-09 11:34 ('Mehet'): the matched line comes from an UPSTREAM commit (an ancestor of upstream/develop, authored in Szotasz/marveen), carried into our fork by the 2026-12-07 upstream rebase (fe216417). Already-public upstream content, not our data; verified before writing this entry by checking the commit is in upstream/develop's history.",
+  },
+  {
+    path: 'src/__tests__/graph-files-pdf.test.ts',
+    sha256: '77a3d5c64f9b69066fae54a26197acfdf99d949d6d1066a5a528a8ee8ed3c4fd',
+    reason: "Marci's decision, Telegram 14633, 2026-12-09 11:34 ('Mehet'): the matched line comes from an UPSTREAM commit (an ancestor of upstream/develop, authored in Szotasz/marveen), carried into our fork by the 2026-12-07 upstream rebase (fe216417). Already-public upstream content, not our data; verified before writing this entry by checking the commit is in upstream/develop's history.",
+  },
+  {
+    path: 'scripts/hooks/npm-symlink-gate.mjs',
+    sha256: 'a1c126e67f18c285966881d0184c378d291283ca3c466cf5c3a5e1689cc4f540',
+    reason: "Marci's decision, Telegram 14633, 2026-12-09 11:34 ('Mehet'): the matched line comes from an UPSTREAM commit (an ancestor of upstream/develop, authored in Szotasz/marveen), carried into our fork by the 2026-12-07 upstream rebase (fe216417). Already-public upstream content, not our data; verified before writing this entry by checking the commit is in upstream/develop's history.",
+  },
 ]);
 
 export function piiHash(matched: string): string {
