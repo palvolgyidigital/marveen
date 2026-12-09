@@ -415,7 +415,7 @@
         "hook": "tudastagadas-gate",
         "gate": true,
         "purpose": "PreToolUse gate: mielott egy kimeno Telegram-valasz TUDAS-TAGADAST allit (\"nincs informacio\", \"nem tudom\", \"nem latom\" stb.), ellenorzi, hogy a valasz mar le...",
-        "fingerprint": "17c4655e3817b3cad70afeae1f0a15b2ea0295921b2dbfb722c9afb6e0f85fc5"
+        "fingerprint": "60b94e3393ac69b61f2922facd37e8761944b300364d90b65e70e1165e7b6e77"
       },
       {
         "index": 27,
@@ -423,7 +423,7 @@
         "hook": "uzenet-hossz-gate",
         "gate": true,
         "purpose": "PreToolUse kapu: a kimeno Telegram-uzenet ne legyen hosszabb, mint amit a CIMZETT ker.",
-        "fingerprint": "080ea14f86301c916bb84b2efb028dcddea7c9952d447e0e75f3c386aaf8cbbe"
+        "fingerprint": "53c129a0b553a7c5920259b79c2e22f2e82ee0f31759beb137cf072ea218de81"
       },
       {
         "index": 28,
@@ -431,7 +431,7 @@
         "hook": "interagent-ekezet-gate",
         "gate": true,
         "purpose": "PreToolUse kapu: az INTER-AGENT uzenet (POST /api/messages) ne mehessen ki ekezet nelkuli magyarral.",
-        "fingerprint": "56f3fc62ca3db4816e0d52f6d11ef67ff0883df441c3bd520050b660f9de8661"
+        "fingerprint": "9e30298916fc84fb320f074861b38ba986981fd620eba317a963484ffd3712d8"
       },
       {
         "index": 29,
